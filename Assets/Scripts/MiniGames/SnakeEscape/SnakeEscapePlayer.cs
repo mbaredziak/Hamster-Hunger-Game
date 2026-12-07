@@ -18,6 +18,7 @@ namespace Game.MiniGames.SnakeEscape
         [SerializeField] private float _crouchDuration = 0.45f;
         [SerializeField] private float _crouchScaleY = 0.4f;
         [SerializeField] private float _hitboxDepth = 0.6f;
+        [SerializeField] private float _ringHeightOffset = 0.45f;
 
         public bool IsAlive { get; private set; }
         public float DistanceAlongTrack { get; private set; }
@@ -60,7 +61,7 @@ namespace Game.MiniGames.SnakeEscape
             _currentLateralOffset = _targetLateralOffset;
             IsAlive = true;
 
-            CreateGroundRing(playerIndex == 0 ? new Color(0.95f, 0.2f, 0.2f) : new Color(0.2f, 0.5f, 1f));
+            CreateGroundRing(playerIndex == 0 ? new Color(1f, 0.15f, 0.15f, 1f) : new Color(0.15f, 0.5f, 1f, 1f));
             UpdateTransform();
         }
 
@@ -71,17 +72,22 @@ namespace Game.MiniGames.SnakeEscape
             var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             ring.name = "PlayerRing";
             Destroy(ring.GetComponent<Collider>());
-            ring.transform.localScale = new Vector3(1.15f, 0.015f, 1.15f);
+            ring.transform.localScale = new Vector3(1.35f, 0.08f, 1.35f);
 
-            Shader sh = GraphicsSettings.currentRenderPipeline != null
-                ? GraphicsSettings.currentRenderPipeline.defaultShader
-                : (Shader.Find("Unlit/Color") ?? Shader.Find("Standard"));
+            var rend = ring.GetComponent<Renderer>();
+            rend.shadowCastingMode = ShadowCastingMode.Off;
+            rend.receiveShadows = false;
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit")
+                        ?? Shader.Find("Unlit/Color")
+                        ?? (GraphicsSettings.currentRenderPipeline != null ? GraphicsSettings.currentRenderPipeline.defaultShader : Shader.Find("Standard"));
 
             var mat = new Material(sh);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", ringColor);
-            else mat.color = ringColor;
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", ringColor);
+            mat.color = ringColor;
 
-            ring.GetComponent<Renderer>().sharedMaterial = mat;
+            rend.material = mat;
             _groundRing = ring.transform;
         }
 
@@ -142,7 +148,7 @@ namespace Game.MiniGames.SnakeEscape
                 transform.rotation = Quaternion.LookRotation(tan, Vector3.up);
 
             if (_groundRing != null)
-                _groundRing.position = new Vector3(basePos.x, 0.015f, basePos.z);
+                _groundRing.position = new Vector3(basePos.x, basePos.y + _ringHeightOffset, basePos.z);
         }
 
         private float LaneOffsetFor(int lane) => (lane - 1.5f) * _laneWidth;
@@ -168,7 +174,7 @@ namespace Game.MiniGames.SnakeEscape
             return b.max.y >= ob.BottomWorld && b.min.y <= ob.TopWorld;
         }
 
-        public void Kill(Transform snakeTarget = null)
+        public void Kill(Transform snakeMouth = null)
         {
             if (!IsAlive) return;
             IsAlive = false;
@@ -176,26 +182,45 @@ namespace Game.MiniGames.SnakeEscape
 
             if (_groundRing != null) Destroy(_groundRing.gameObject);
 
-            StartCoroutine(EatSequence(snakeTarget));
+            StartCoroutine(EatSequence(snakeMouth));
         }
 
-        private IEnumerator EatSequence(Transform snakeTarget)
+        private IEnumerator EatSequence(Transform snakeMouth)
         {
             Vector3 startPos = transform.position;
             Vector3 startScale = transform.localScale;
             float duration = 0.55f;
             float t = 0f;
 
+            var snakeScript = FindAnyObjectByType<SnakeEscapeSnake>();
+            Renderer snakeRenderer = snakeScript != null ? snakeScript.GetComponentInChildren<Renderer>() : null;
+
             while (t < duration)
             {
                 t += Time.deltaTime;
                 float p = Mathf.Clamp01(t / duration);
 
-                Vector3 targetPos = snakeTarget != null
-                    ? snakeTarget.position + Vector3.up * 0.8f
-                    : startPos - transform.forward * 2.5f + Vector3.up * 0.5f;
+                Vector3 targetPos;
+                if (snakeMouth != null)
+                {
+                    targetPos = snakeMouth.position;
+                }
+                else if (snakeRenderer != null)
+                {
+                    Bounds sb = snakeRenderer.bounds;
+                    targetPos = sb.center + snakeScript.transform.forward * (sb.extents.z * 0.6f);
+                }
+                else if (snakeScript != null)
+                {
+                    targetPos = snakeScript.transform.position + snakeScript.transform.forward * 1.5f + Vector3.up * 0.6f;
+                }
+                else
+                {
+                    targetPos = startPos - transform.forward * 3.0f + Vector3.up * 0.5f;
+                }
 
-                transform.position = Vector3.Lerp(startPos, targetPos, p * p);
+                Vector3 arcOffset = Vector3.up * Mathf.Sin(p * Mathf.PI) * 0.7f;
+                transform.position = Vector3.Lerp(startPos, targetPos, p * p) + arcOffset;
                 transform.localScale = Vector3.Lerp(startScale, Vector3.zero, p);
                 transform.Rotate(Vector3.forward, 720f * Time.deltaTime);
                 yield return null;
