@@ -72,7 +72,8 @@ namespace Game.MiniGames.SnakeEscape
             var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             ring.name = "PlayerRing";
             Destroy(ring.GetComponent<Collider>());
-            ring.transform.localScale = new Vector3(1.35f, 0.08f, 1.35f);
+            ring.transform.localPosition = new Vector3(0f, 0.025f, 0f);
+            ring.transform.localScale = new Vector3(0.95f, 0.025f, 0.95f);
 
             var rend = ring.GetComponent<Renderer>();
             rend.shadowCastingMode = ShadowCastingMode.Off;
