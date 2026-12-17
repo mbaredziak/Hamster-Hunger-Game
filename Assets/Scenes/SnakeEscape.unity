@@ -4996,6 +4996,10 @@ PrefabInstance:
       propertyPath: _minLane
       value: 2
       objectReference: {fileID: 0}
+    - target: {fileID: 3184014866572687655, guid: db9a548393d54104fb7f9db36adc521e, type: 3}
+      propertyPath: _ringHeightOffset
+      value: 0.24
+      objectReference: {fileID: 0}
     - target: {fileID: 5358299621316385586, guid: db9a548393d54104fb7f9db36adc521e, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.6
@@ -9520,7 +9524,7 @@ MonoBehaviour:
   _yawY: -90
   _pitchX: 0
   _rollZ: 0
-  _scaleMultiplier: 0.3
+  _scaleMultiplier: 0.5
   _crawler: {fileID: 652805063}
 --- !u!114 &652805063
 MonoBehaviour:
@@ -9543,6 +9547,11 @@ MonoBehaviour:
   baseScrollSpeed: 20
   maxMultiplier: 3
   speedMultiplier: 1
+--- !u!4 &652805064 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 49da17ecb24a8ec4283cb3339b585d37, type: 3}
+  m_PrefabInstance: {fileID: 652805059}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &658566499
 GameObject:
   m_ObjectHideFlags: 0
@@ -21740,13 +21749,17 @@ MonoBehaviour:
   _player1: {fileID: 5474546885925234982}
   _player2: {fileID: 371576483}
   _obstaclesRoot: {fileID: 1193344909}
-  _snakeTransform: {fileID: 0}
+  _snakeTransform: {fileID: 652805064}
   _lowWallPrefab: {fileID: 8899495517179971918}
   _highWallPrefab: {fileID: 5241447161686458390}
   _fullBlockPrefab: {fileID: 1013389075}
-  _obstacleCount: 20
-  _safeZoneStart: 25
+  _obstacleCount: 5
+  _minObstacleGap: 20
+  _playerStartDistance: 20
+  _safeZoneStart: 20
+  _safeZoneEnd: 10
   _spacingJitter: 2
+  _snakeScaleMultiplier: 5
   _ceilingHeight: 5.5
   _trackWidth: 6.5
   _archCount: 16
@@ -29377,6 +29390,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3184014866572687655, guid: db9a548393d54104fb7f9db36adc521e, type: 3}
+      propertyPath: _ringHeightOffset
+      value: 0.24
+      objectReference: {fileID: 0}
     - target: {fileID: 5358299621316385586, guid: db9a548393d54104fb7f9db36adc521e, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.6
