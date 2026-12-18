@@ -13,12 +13,22 @@ public class Paletka : MonoBehaviour
     public float zasiegPoziomy = 0.7f;
     public float zasiegPionowy = 1.2f;
 
+    [Header("Dźwięk")]
+    public AudioSource audioSource;
+    public AudioClip dzwiekOdbicia;
+
     float ostatnie = -10f;
     Collider col;
 
     void Start()
     {
         col = GetComponent<Collider>();
+        
+        // Jeśli nie przypiszesz AudioSource ręcznie w Inspektorze, skrypt pobierze go z tego samego obiektu
+        if (audioSource == null)
+        {
+            audioSource = GetComponent<AudioSource>();
+        }
     }
 
     Vector3 Srodek()
@@ -57,6 +67,12 @@ public class Paletka : MonoBehaviour
         if (Time.time - ostatnie < 0.3f) return;
         if (tylkoPodczasMachniecia && machanie != null && !machanie.Trwa) return;
         ostatnie = Time.time;
+
+        // Odtworzenie dźwięku odbicia
+        if (audioSource != null && dzwiekOdbicia != null)
+        {
+            audioSource.PlayOneShot(dzwiekOdbicia);
+        }
 
         Vector3 punkt = cel.position + new Vector3(Random.Range(-rozrzut, rozrzut), 0f, Random.Range(-rozrzut, rozrzut));
         float T = Mathf.Max(0.2f, czasLotu);

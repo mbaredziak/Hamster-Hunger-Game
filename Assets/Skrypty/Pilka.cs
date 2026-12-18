@@ -19,6 +19,11 @@ public class Pilka : MonoBehaviour
     [Header("Punktacja")]
     public int punktyDoWygranej = 11;
 
+    [Header("Dźwięki")]
+    public AudioSource audioSource;
+    public AudioClip dzwiekWygranej;
+    public AudioClip dzwiekPunktu; // opcjonalnie: dźwięk po zwykłym punkcie
+
     [Header("Napisy")]
     public string nazwaGracz1 = "Player 1";
     public string nazwaGracz2 = "Player 2";
@@ -47,6 +52,7 @@ public class Pilka : MonoBehaviour
     void Start()
     {
         rb = GetComponent<Rigidbody>();
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
         if (chomikGracz1 != null) rend1 = chomikGracz1.GetComponentsInChildren<Renderer>();
         if (chomikGracz2 != null) rend2 = chomikGracz2.GetComponentsInChildren<Renderer>();
         PrzygotujSerwis();
@@ -61,6 +67,7 @@ public class Pilka : MonoBehaviour
                 pkt1 = pkt2 = 0;
                 zwyciezca = 0;
                 serwujacy = 1;
+                if (audioSource != null) audioSource.Stop(); // zatrzymuje fanfary przy restarcie
             }
             PrzygotujSerwis();
             return;
@@ -89,8 +96,19 @@ public class Pilka : MonoBehaviour
     void Punkt()
     {
         if (StronaPilki() == 1) pkt2++; else pkt1++;
+
         if (pkt1 >= punktyDoWygranej) zwyciezca = 1;
         else if (pkt2 >= punktyDoWygranej) zwyciezca = 2;
+
+        // Odtwarzanie dźwięku wygranej lub zwykłego punktu
+        if (audioSource != null)
+        {
+            if (zwyciezca != 0 && dzwiekWygranej != null)
+                audioSource.PlayOneShot(dzwiekWygranej);
+            else if (zwyciezca == 0 && dzwiekPunktu != null)
+                audioSource.PlayOneShot(dzwiekPunktu);
+        }
+
         if (serwisNaZmiane) serwujacy = serwujacy == 1 ? 2 : 1;
         PrzygotujSerwis();
     }
