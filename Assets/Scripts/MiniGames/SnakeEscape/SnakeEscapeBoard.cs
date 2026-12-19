@@ -17,9 +17,16 @@ namespace Game.MiniGames.SnakeEscape
         [SerializeField] private SnakeEscapeObstacle _highWallPrefab;
         [SerializeField] private SnakeEscapeObstacle _fullBlockPrefab;
 
-        [SerializeField] private int _obstacleCount = 12;
-        [SerializeField] private float _safeZoneStart = 25f;
+        [Header("Rozstaw przeszkód i start")]
+        [SerializeField] private int _obstacleCount = 2;
+        [SerializeField] private float _minObstacleGap = 55f;
+        [SerializeField] private float _playerStartDistance = 14f;
+        [SerializeField] private float _safeZoneStart = 45f;
+        [SerializeField] private float _safeZoneEnd = 35f;
         [SerializeField] private float _spacingJitter = 2f;
+
+        [Header("Wąż")]
+        [SerializeField] private float _snakeScaleMultiplier = 2.0f;
 
         [SerializeField] private float _ceilingHeight = 5.5f;
         [SerializeField] private float _trackWidth = 6.5f;
@@ -40,8 +47,14 @@ namespace Game.MiniGames.SnakeEscape
         public void Initialize(ScriptableInputScheme scheme)
         {
             _track.BuildCache();
-            _player1.Initialize(0, scheme, _track, 0f, 0);
-            _player2.Initialize(1, scheme, _track, 0f, 3);
+            _player1.Initialize(0, scheme, _track, _playerStartDistance, 0);
+            _player2.Initialize(1, scheme, _track, _playerStartDistance, 3);
+
+            if (_snakeTransform != null)
+            {
+                _snakeTransform.localScale = Vector3.one * _snakeScaleMultiplier;
+            }
+
             GenerateObstacles();
         }
 
@@ -50,14 +63,29 @@ namespace Game.MiniGames.SnakeEscape
             foreach (var ob in _obstacles) if (ob != null) Destroy(ob.gameObject);
             _obstacles.Clear();
 
-            float usable = _track.TotalLength - _safeZoneStart;
-            float baseSpacing = usable / _obstacleCount;
-            float archSpacing = _archCount > 0 ? _track.TotalLength / _archCount : 0f;
+            float total = _track.TotalLength;
+            float startDist = Mathf.Clamp(_playerStartDistance + _safeZoneStart, 0f, total * 0.4f);
+            float maxAllowedDist = Mathf.Clamp(total - _safeZoneEnd, total * 0.6f, total);
+            float usable = maxAllowedDist - startDist;
 
-            for (int i = 0; i < _obstacleCount; i++)
+            Debug.Log($"[SnakeEscape] TotalLength={total:F1}, start={startDist:F1}, end={maxAllowedDist:F1}, usable={usable:F1}");
+
+            if (usable <= 1f || _obstacleCount <= 0) return;
+
+            int count = Mathf.Max(1, _obstacleCount);
+            if (_minObstacleGap > 0f)
+            {
+                int maxByGap = Mathf.Max(1, Mathf.FloorToInt(usable / _minObstacleGap));
+                count = Mathf.Min(count, maxByGap);
+            }
+
+            float baseSpacing = usable / count;
+            float archSpacing = _archCount > 0 ? total / _archCount : 0f;
+
+            for (int i = 0; i < count; i++)
             {
                 float jitter = UnityEngine.Random.Range(-_spacingJitter, _spacingJitter);
-                float dist = _safeZoneStart + (i + 0.5f) * baseSpacing + jitter;
+                float dist = Mathf.Clamp(startDist + (i + 0.5f) * baseSpacing + jitter, startDist, maxAllowedDist);
 
                 if (archSpacing > 0f)
                 {
@@ -67,8 +95,6 @@ namespace Game.MiniGames.SnakeEscape
                     else if (archSpacing - mod < _pillarAvoidRadius)
                         dist -= (_pillarAvoidRadius - (archSpacing - mod));
                 }
-
-                if (dist >= _track.TotalLength) break;
 
                 ObstacleType type = (ObstacleType)UnityEngine.Random.Range(0, 3);
                 int p1Lane = UnityEngine.Random.Range(0, 2);
@@ -81,16 +107,38 @@ namespace Game.MiniGames.SnakeEscape
                     _ => _fullBlockPrefab
                 };
 
-                SpawnObstacleAt(p1Lane, dist, prefab);
-                SpawnObstacleAt(p2Lane, dist, prefab);
+                SpawnObstacleAt(p1Lane, dist, prefab, type);
+                SpawnObstacleAt(p2Lane, dist, prefab, type);
             }
         }
 
-        private void SpawnObstacleAt(int lane, float dist, SnakeEscapeObstacle prefab)
+        private void SpawnObstacleAt(int lane, float dist, SnakeEscapeObstacle prefab, ObstacleType type)
         {
+            if (prefab == null) return;
             var ob = Instantiate(prefab, _obstaclesRoot != null ? _obstaclesRoot : transform);
             ob.Configure(lane, dist, _track, _ceilingHeight, _trackWidth);
+            DecorateObstacle(ob.gameObject, type);
             _obstacles.Add(ob);
+        }
+
+        private void DecorateObstacle(GameObject ob, ObstacleType type)
+        {
+            Color bodyColor = type switch
+            {
+                ObstacleType.LowWall => new Color(0.56f, 0.34f, 0.18f),
+                ObstacleType.HighWall => new Color(0.36f, 0.25f, 0.18f),
+                _ => new Color(0.45f, 0.31f, 0.22f)
+            };
+
+            var rends = ob.GetComponentsInChildren<Renderer>();
+            foreach (var r in rends)
+            {
+                if (r.material != null)
+                {
+                    if (r.material.HasProperty("_BaseColor")) r.material.SetColor("_BaseColor", bodyColor);
+                    if (r.material.HasProperty("_Color")) r.material.SetColor("_Color", bodyColor);
+                }
+            }
         }
 
         public void StartRound()

@@ -2,6 +2,7 @@ using System.Collections;
 using Game.Composition;
 using Game.Infrastructure;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Game.MiniGames.SnakeEscape
 {
@@ -12,10 +13,25 @@ namespace Game.MiniGames.SnakeEscape
         [SerializeField] private float _eatAnimationDelay = 1.0f;
         [SerializeField] private AudioClip _fallbackMusic;
 
+        private static readonly Color P1Color = new Color(0.95f, 0.2f, 0.2f, 1f);
+        private static readonly Color P2Color = new Color(0.2f, 0.55f, 1f, 1f);
+
+        private static int _p1Wins;
+        private static int _p2Wins;
+
         private bool _reported;
+        private bool _showEndMenu;
+        private int _winnerIndex = -1;
+        private string _countdownText = "";
+        private Color _countdownColor = Color.white;
         private AudioSource _fallbackAudio;
-        private GUIStyle _labelStyle;
-        private GUIStyle _centerStyle;
+
+        private Texture2D _panelBg;
+        private GUIStyle _p1Style;
+        private GUIStyle _p2Style;
+        private GUIStyle _countdownStyle;
+        private GUIStyle _winnerStyle;
+        private GUIStyle _hintStyle;
 
         private void Start()
         {
@@ -35,11 +51,37 @@ namespace Game.MiniGames.SnakeEscape
             _board.Initialize(_input);
             _board.OnRoundEnded += OnRoundEnded;
             _board.StartRound();
-            StartCoroutine(RunRound());
+            StartCoroutine(RunRoundWithCountdown());
         }
 
-        private IEnumerator RunRound()
+        private void Update()
         {
+            if (!_showEndMenu) return;
+
+            if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
+            {
+                ContinueGame();
+            }
+            else if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow))
+            {
+                ExitGame();
+            }
+        }
+
+        private IEnumerator RunRoundWithCountdown()
+        {
+            yield return null;
+            yield return new WaitForEndOfFrame();
+
+            for (int i = 3; i >= 0; i--)
+            {
+                _countdownText = i.ToString();
+                _countdownColor = i == 0 ? new Color(0.25f, 0.95f, 0.35f, 1f) : Color.white;
+                yield return new WaitForSeconds(0.85f);
+            }
+
+            _countdownText = "";
+
             while (!_board.IsRoundOver)
             {
                 _board.Tick(Time.deltaTime, 0f);
@@ -51,6 +93,11 @@ namespace Game.MiniGames.SnakeEscape
         {
             if (_reported) return;
             _reported = true;
+            _winnerIndex = winnerIndex;
+
+            if (winnerIndex == 0) _p1Wins++;
+            else if (winnerIndex == 1) _p2Wins++;
+
             if (_fallbackAudio != null) _fallbackAudio.Stop();
             StartCoroutine(ReportAfterEat(winnerIndex));
         }
@@ -61,30 +108,98 @@ namespace Game.MiniGames.SnakeEscape
 
             if (GameManager.Instance != null)
                 GameManager.Instance.ReportRoundResult(winnerIndex);
+
+            _showEndMenu = true;
+        }
+
+        private void ContinueGame()
+        {
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        private void ExitGame()
+        {
+            _p1Wins = 0;
+            _p2Wins = 0;
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            UnityEngine.Application.Quit();
+#endif
         }
 
         private void OnGUI()
         {
-            if (_labelStyle == null)
+            if (_p1Style == null)
             {
-                _labelStyle = new GUIStyle(GUI.skin.label)
+                _panelBg = new Texture2D(1, 1);
+                _panelBg.SetPixel(0, 0, new Color(0.08f, 0.05f, 0.03f, 0.88f));
+                _panelBg.Apply();
+
+                _p1Style = new GUIStyle(GUI.skin.label)
                 {
-                    fontSize = 22,
+                    fontSize = 32,
                     fontStyle = FontStyle.Bold,
-                    normal = { textColor = new Color(0.95f, 0.88f, 0.70f) }
+                    normal = { textColor = P1Color }
                 };
-                _centerStyle = new GUIStyle(_labelStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 28 };
+                _p2Style = new GUIStyle(_p1Style)
+                {
+                    alignment = TextAnchor.UpperRight,
+                    normal = { textColor = P2Color }
+                };
+                _countdownStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 130,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                _winnerStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 54,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter,
+                    wordWrap = true
+                };
+                _hintStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 30,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter,
+                    normal = { textColor = Color.white }
+                };
             }
 
-            float dist1 = _board != null ? _board.GetPlayerDistance(0) : 0;
-            float dist2 = _board != null ? _board.GetPlayerDistance(1) : 0;
+            GUI.Label(new Rect(30, 24, 360, 48), $"P1 Wygrane: {_p1Wins}", _p1Style);
+            GUI.Label(new Rect(Screen.width - 390, 24, 360, 48), $"P2 Wygrane: {_p2Wins}", _p2Style);
 
-            GUI.Label(new Rect(20, 20, 400, 30), $"P1: {dist1:F0} m", _labelStyle);
-            GUI.Label(new Rect(Screen.width - 220, 20, 200, 30), $"P2: {dist2:F0} m", _labelStyle);
+            if (!string.IsNullOrEmpty(_countdownText))
+            {
+                _countdownStyle.normal.textColor = _countdownColor;
+                GUI.Label(new Rect(0, Screen.height * 0.35f, Screen.width, 180), _countdownText, _countdownStyle);
+            }
 
-            if (_board != null && _board.IsRoundOver)
-                GUI.Label(new Rect(0, Screen.height * 0.45f, Screen.width, 60),
-                          "KONIEC RUNDY", new GUIStyle(_centerStyle) { fontSize = 48 });
+            if (_showEndMenu)
+            {
+                float boxW = Mathf.Min(Screen.width * 0.82f, 820f);
+                float boxH = 340f;
+                float boxX = (Screen.width - boxW) * 0.5f;
+                float boxY = (Screen.height - boxH) * 0.5f;
+
+                GUI.DrawTexture(new Rect(boxX, boxY, boxW, boxH), _panelBg);
+
+                string winnerMsg = _winnerIndex == 0 ? "GRACZ 1 WYGRYWA!" :
+                                   _winnerIndex == 1 ? "GRACZ 2 WYGRYWA!" : "REMIS!";
+                _winnerStyle.normal.textColor = _winnerIndex == 0 ? P1Color :
+                                                _winnerIndex == 1 ? P2Color : Color.white;
+
+                GUI.Label(new Rect(boxX + 20, boxY + 35, boxW - 40, 80), winnerMsg, _winnerStyle);
+
+                _hintStyle.normal.textColor = new Color(0.45f, 0.95f, 0.45f, 1f);
+                GUI.Label(new Rect(boxX + 20, boxY + 150, boxW - 40, 50), "[ W ] lub [ ↑ ]  —  Zagraj ponownie", _hintStyle);
+
+                _hintStyle.normal.textColor = new Color(1f, 0.48f, 0.42f, 1f);
+                GUI.Label(new Rect(boxX + 20, boxY + 215, boxW - 40, 50), "[ S ] lub [ ↓ ]  —  Zakończ grę SnakeEscape", _hintStyle);
+            }
         }
     }
 }
